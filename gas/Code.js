@@ -124,10 +124,14 @@ function getHolidayMap_(startDate, endDate) {
   }
 }
 
-// 'yyyy-MM-dd' が定休日なら理由（'日曜定休' / 祝日名）を、営業日なら空文字を返す
+// 'yyyy-MM-dd' が定休日なら理由（'日曜定休' / 祝日名 / '年末年始休業'）を、営業日なら空文字を返す
 function getClosedReason_(dateStr, holidays) {
   const parts = String(dateStr).split('-').map(Number);
   if (parts.length !== 3 || parts.some(isNaN)) return '';
+  const mmdd = String(dateStr).slice(5); // 'MM-DD' を取り出す
+  if (mmdd === '12-30' || mmdd === '12-31' || mmdd === '01-01' || mmdd === '01-02' || mmdd === '01-03') {
+    return '年末年始休業';
+  }
   if (new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay() === 0) return '日曜定休';
   return holidays && holidays[dateStr] ? `祝日（${holidays[dateStr]}）` : '';
 }

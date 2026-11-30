@@ -164,22 +164,26 @@ var SheetService = (function () {
     const lastDay = new Date(today);
     lastDay.setDate(today.getDate() + daysAhead);
     const holidays = getHolidayMap_(today, lastDay);
+    const daySettings = getDaySettings();
 
     const result = [];
     for (let i = 0; i < daysAhead; i++) {
       const day = new Date(today);
       day.setDate(today.getDate() + i);
       const dateStr = Utilities.formatDate(day, 'Asia/Tokyo', 'yyyy-MM-dd');
-      const closedReason = getClosedReason_(dateStr, holidays);
+      const status = getDayStatus_(dateStr, holidays, daySettings);
       const total = bookedHeadcount[dateStr] || 0;
-      result.push({
+      const entry = {
         date: dateStr,
-        available: !closedReason && total < DAILY_CAPACITY,
-        closed: !!closedReason,
-        closedReason: closedReason || '',
+        available: !status.closed && total < DAILY_CAPACITY,
+        closed: status.closed,
+        closedReason: status.closedReason,
         // 確定済みのラウンジ貸切の時間帯（予約フォームが、重なる時間のラウンジを選べなくするのに使う）
         charters: (charterStarts[dateStr] || []).map((m) => ({ start: m, end: m + CHARTER_HOURS * 60 }))
-      });
+      };
+      // 時間変更の日だけ、予約できる開始時刻を載せる（ない日はいつもの時間すべて）
+      if (status.mode === 'custom' && !status.closed) entry.times = status.times;
+      result.push(entry);
     }
     return result;
   }
@@ -318,7 +322,91 @@ var SheetService = (function () {
     return results;
   }
 
+  // ---- 日ごとの受付設定（管理画面のカレンダーで設定する「通常営業／休み／時間変更」） ----
+  // 1日1行。登録がない日は、いつもの定休日（getClosedReason_()）どおりに扱う。
+  // 「予約できる時間」は時間変更のときだけ使い、'15:00,15:30' のようにカンマ区切りで保存する
+  const DAY_SETTINGS_SHEET_NAME = '受付設定';
+  const DAY_SETTINGS_HEADERS = ['日付', '受付', '予約できる時間', '理由', '更新者', '更新日時'];
+  const DAY_MODE_LABELS = { open: '通常営業', closed: '休み', custom: '時間変更' };
+
+  function getDaySettingsSheet_() {
+    const spreadsheetId = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+    const ss = SpreadsheetApp.openById(spreadsheetId);
+    let sheet = ss.getSheetByName(DAY_SETTINGS_SHEET_NAME);
+    if (!sheet) {
+      sheet = ss.insertSheet(DAY_SETTINGS_SHEET_NAME);
+      sheet.appendRow(DAY_SETTINGS_HEADERS);
+    }
+    return sheet;
+  }
+
+  // 日付・時刻はスプレッドシートに日付や時刻として解釈されないよう、先頭に「'」を付けて文字列で保存する
+  function asText_(value) {
+    return `'${value}`;
+  }
+
+  function cellToDateStr_(value) {
+    if (value instanceof Date) return Utilities.formatDate(value, 'Asia/Tokyo', 'yyyy-MM-dd');
+    return String(value || '').trim();
+  }
+
+  // { 'yyyy-MM-dd': { mode: 'open' | 'closed' | 'custom', times: ['15:00', ...], reason } } を返す
+  function getDaySettings() {
+    const settings = {};
+    try {
+      const values = getDaySettingsSheet_().getDataRange().getValues();
+      for (let i = 1; i < values.length; i++) {
+        const dateStr = cellToDateStr_(values[i][0]);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+        const mode = Object.keys(DAY_MODE_LABELS).find((key) => DAY_MODE_LABELS[key] === values[i][1]);
+        if (!mode) continue;
+        settings[dateStr] = {
+          mode: mode,
+          times: mode === 'custom' ? String(values[i][2] || '').split(',').map((t) => t.trim()).filter(Boolean) : [],
+          reason: String(values[i][3] || '')
+        };
+      }
+    } catch (err) {
+      console.error('SheetService.getDaySettings failed', err);
+    }
+    return settings;
+  }
+
+  // settingがnullなら、その日の登録を消す（いつもの定休日どおりに戻す）
+  function saveDaySetting(dateStr, setting, updatedBy) {
+    try {
+      const sheet = getDaySettingsSheet_();
+      const values = sheet.getDataRange().getValues();
+      let rowIndex = -1;
+      for (let i = 1; i < values.length; i++) {
+        if (cellToDateStr_(values[i][0]) === dateStr) { rowIndex = i + 1; break; }
+      }
+      if (!setting) {
+        if (rowIndex !== -1) sheet.deleteRow(rowIndex);
+        return;
+      }
+      const row = [
+        asText_(dateStr),
+        DAY_MODE_LABELS[setting.mode],
+        setting.mode === 'custom' ? asText_(setting.times.join(',')) : '',
+        sanitizeCell_(setting.reason || ''),
+        sanitizeCell_(updatedBy || ''),
+        new Date()
+      ];
+      if (rowIndex === -1) {
+        sheet.appendRow(row);
+      } else {
+        sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
+      }
+    } catch (err) {
+      console.error('SheetService.saveDaySetting failed', err);
+      throw err;
+    }
+  }
+
   return {
+    getDaySettings: getDaySettings,
+    saveDaySetting: saveDaySetting,
     addProvisionalReservation: addProvisionalReservation,
     addLineLog: addLineLog,
     getLineLogs: getLineLogs,

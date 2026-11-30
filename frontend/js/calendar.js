@@ -13,6 +13,15 @@ const reserveState = {
 // 'yyyy-MM-dd' → その日の確定済みラウンジ貸切の時間帯 [{ start, end }]（0時からの分数）。reserve-form.jsが参照する
 const charterMap = {};
 
+// 予約できる開始時刻（15:00〜21:00の30分刻み。gas/Code.jsのRESERVATION_TIMESと同じ）
+const RESERVATION_TIMES = [];
+for (let minutes = 15 * 60; minutes <= 21 * 60; minutes += 30) {
+  RESERVATION_TIMES.push(`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`);
+}
+
+// 'yyyy-MM-dd' → 管理画面で「時間変更」にした日の、予約できる開始時刻。載っていない日はRESERVATION_TIMESすべて
+const timesMap = {};
+
 // 1件の予約で選べる人数の上限（gas/Code.jsのMAX_HEADCOUNTと同じ）
 const MAX_HEADCOUNT = 40;
 
@@ -67,8 +76,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const availability = await fetchAvailability();
   const availabilityMap = {};
   const closedMap = {};
-  availability.forEach(({ date, available, closed, closedReason, charters }) => {
+  availability.forEach(({ date, available, closed, closedReason, charters, times }) => {
     availabilityMap[date] = available;
+    if (Array.isArray(times)) timesMap[date] = times;
     if (Array.isArray(charters) && charters.length) charterMap[date] = charters;
     if (closed) closedMap[date] = closedReason || '定休日';
   });
@@ -107,8 +117,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const dateStr = isoDate(viewYear, viewMonth, day);
       const isOutOfRange = cellDate < today || cellDate > maxDate;
       const available = availabilityMap[dateStr];
-      // 日曜・祝日は定休日（サーバーの判定がない日付も、日曜は定休日として表示する）
-      const isClosed = !isOutOfRange && (dateStr in closedMap || cellDate.getDay() === 0);
+      // 休みはサーバーの判定（日曜・祝日・年末年始・管理画面で設定した休み）に従う。
+      // 管理画面で日曜を「通常営業」にした日もあるため、日曜を決め打ちで休みにするのはサーバーの判定がない日付だけ
+      const isClosed = !isOutOfRange && (dateStr in closedMap || (!(dateStr in availabilityMap) && cellDate.getDay() === 0));
 
       const cell = document.createElement('div');
       const cellIsAvailable = !isOutOfRange && !isClosed && available === true;
@@ -123,6 +134,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           cell.classList.add('is-selected');
           reserveState.dateISO = dateStr;
           reserveState.dateLabel = `${viewMonth + 1}/${day}(${dows[cellDate.getDay()]})`;
+          renderTimeOptions();
           updateStep1Ready();
         });
       }
@@ -155,11 +167,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const timeSelect = document.getElementById('time-select');
-  if (timeSelect) {
-    for (let minutes = 15 * 60; minutes <= 21 * 60; minutes += 30) {
-      const label = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-      timeSelect.add(new Option(label, label));
+  // 選んだ日の予約できる時間だけを並べる（時間変更の日は一部だけ）。選んでいた時間がなくなったら選び直してもらう
+  function renderTimeOptions() {
+    if (!timeSelect) return;
+    const times = timesMap[reserveState.dateISO] || RESERVATION_TIMES;
+    while (timeSelect.options.length > 1) timeSelect.remove(1);
+    times.forEach((t) => timeSelect.add(new Option(t, t)));
+    if (reserveState.time && times.includes(reserveState.time)) {
+      timeSelect.value = reserveState.time;
+    } else {
+      timeSelect.value = '';
+      reserveState.time = null;
     }
+  }
+  if (timeSelect) {
+    renderTimeOptions();
     timeSelect.addEventListener('change', () => {
       reserveState.time = timeSelect.value || null;
       updateStep1Ready();

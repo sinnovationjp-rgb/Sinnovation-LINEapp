@@ -34,6 +34,21 @@ var CalendarService = (function () {
     }
   }
 
+  // 管理画面で予約の日時を変えたときに、確定済み予約の予定を移動する（長さは登録時と同じ決まり）
+  function updateEventTime(eventId, datetime, space) {
+    if (!eventId) return;
+    const calendar = CalendarApp.getCalendarById(getCalendarId_());
+    if (!calendar) {
+      throw new Error('CALENDAR_IDのカレンダーが見つからないかアクセス権がありません');
+    }
+    const event = calendar.getEventById(eventId);
+    if (event) {
+      const start = new Date(datetime);
+      const hours = isLoungeCharter_(space) ? CHARTER_HOURS : 1;
+      event.setTime(start, new Date(start.getTime() + hours * 60 * 60 * 1000));
+    }
+  }
+
   // Googleの「日本の祝日」カレンダーから、指定期間の祝日を { 'yyyy-MM-dd': '祝日名' } で返す。
   // 2024年頃から節分・ひな祭り・クリスマスなど祝日でない行事も入るようになったため、
   // 説明欄が「祝日」で始まるもの（国民の祝日・振替休日）だけを祝日として扱う
@@ -90,6 +105,7 @@ var CalendarService = (function () {
     createEvent: createEvent,
     deleteEvent: deleteEvent,
     updateEventTitle: updateEventTitle,
+    updateEventTime: updateEventTime,
     updateEventDescription: updateEventDescription,
     getJapaneseHolidays: getJapaneseHolidays
   };

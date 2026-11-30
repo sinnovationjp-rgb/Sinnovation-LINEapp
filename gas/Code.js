@@ -136,6 +136,35 @@ function getClosedReason_(dateStr, holidays) {
   return holidays && holidays[dateStr] ? `祝日（${holidays[dateStr]}）` : '';
 }
 
+// 予約フォームで選べる開始時刻（15:00〜21:00の30分刻み）。frontend/js/calendar.js にも同じ範囲がある（変えるときは両方そろえる）
+const RESERVATION_TIMES = (function () {
+  const times = [];
+  for (let m = 15 * 60; m <= 21 * 60; m += 30) {
+    times.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  }
+  return times;
+})();
+
+// その日の受付状況。管理画面で設定した「受付設定」シートの内容を、いつもの定休日（getClosedReason_）より優先する。
+// 戻り値: { mode: 'open' | 'closed' | 'custom', closed, closedReason（お客様に見せる理由）, times（予約できる開始時刻）, baseClosedReason }
+function getDayStatus_(dateStr, holidays, daySettings) {
+  const baseClosedReason = getClosedReason_(dateStr, holidays);
+  const setting = daySettings && daySettings[dateStr];
+  const mode = setting ? setting.mode : (baseClosedReason ? 'closed' : 'open');
+  const times = mode === 'custom'
+    ? RESERVATION_TIMES.filter((t) => setting.times.indexOf(t) !== -1)
+    : (mode === 'open' ? RESERVATION_TIMES.slice() : []);
+  // 時間変更で予約できる時間を1つも選んでいない日は、休みと同じ扱いにする
+  const closed = times.length === 0;
+  return {
+    mode: mode,
+    closed: closed,
+    closedReason: closed ? (setting ? '休み' : baseClosedReason) : '',
+    times: times,
+    baseClosedReason: baseClosedReason
+  };
+}
+
 // 予約データの読み取り→判定→書き込みが複数リクエストで同時に走ると、スプレッドシートの
 // 二重書き込みや、確定/キャンセル二重実行防止チェックがすり抜ける恐れがあるため、
 // 予約を変更する処理はスクリプト全体で排他制御する
@@ -176,8 +205,12 @@ function doPost(e) {
   const reserveDay = new Date(reserveDateStr + 'T00:00:00+09:00');
   if (!isNaN(reserveDay.getTime())) {
     const nextDay = new Date(reserveDay.getTime() + 24 * 60 * 60 * 1000);
-    if (getClosedReason_(reserveDateStr, getHolidayMap_(reserveDay, nextDay))) {
-      return jsonResponse_({ success: false, error: '日曜・祝日は定休日のため、ご予約いただけません' });
+    const dayStatus = getDayStatus_(reserveDateStr, getHolidayMap_(reserveDay, nextDay), SheetService.getDaySettings());
+    if (dayStatus.closed) {
+      return jsonResponse_({ success: false, error: 'この日はお休みのため、ご予約いただけません。別の日をお選びください' });
+    }
+    if (dayStatus.times.indexOf(String(data.datetime).slice(11, 16)) === -1) {
+      return jsonResponse_({ success: false, error: 'この時間はご予約を受け付けていません。別の時間をお選びください' });
     }
   }
   data.email = normalizeEmail_(data.email);
@@ -687,8 +720,138 @@ function renderAdminPage_(sessionToken) {
   holidayStart.setMonth(holidayStart.getMonth() - 6, 1);
   const holidayEnd = new Date();
   holidayEnd.setMonth(holidayEnd.getMonth() + BOOKING_MONTHS_AHEAD + 2, 1);
-  template.holidays = getHolidayMap_(holidayStart, holidayEnd);
+  const holidays = getHolidayMap_(holidayStart, holidayEnd);
+  // カレンダー表示の「いつもの定休日」（日曜・祝日・年末年始）。判定はgetClosedReason_()に一本化し、画面側で同じ処理を持たない
+  template.baseClosed = buildBaseClosedMap_(holidayStart, holidayEnd, holidays);
+  template.daySettings = SheetService.getDaySettings();
+  template.reservationTimes = RESERVATION_TIMES;
   return template.evaluate().setTitle('予約管理');
+}
+
+// startDate〜endDateの、いつもの定休日 { 'yyyy-MM-dd': '日曜定休' など } を返す
+function buildBaseClosedMap_(startDate, endDate, holidays) {
+  const map = {};
+  const day = new Date(startDate);
+  while (day < endDate) {
+    const dateStr = Utilities.formatDate(day, 'Asia/Tokyo', 'yyyy-MM-dd');
+    const reason = getClosedReason_(dateStr, holidays);
+    if (reason) map[dateStr] = reason;
+    day.setDate(day.getDate() + 1);
+  }
+  return map;
+}
+
+// 操作した管理者のメールアドレス（受付設定シートの「更新者」に残す）
+function getActorEmail_(sessionToken) {
+  return Session.getActiveUser().getEmail() || getSessionEmail_(sessionToken) || '';
+}
+
+// 受付設定の理由（スタッフ用のメモ。お客様には表示しない）の最大文字数
+const DAY_SETTING_REASON_MAX_LENGTH = 200;
+
+// 管理画面のカレンダーから、その日の受付（通常営業／休み／時間変更）を保存する（管理者のみ）。
+// setting: { mode: 'open' | 'closed' | 'custom', times: ['15:00', ...], reason }。
+// すでに入っている予約は変更・キャンセルしない（スタッフが個別に対応する）
+function saveDaySetting(dateStr, setting, sessionToken) {
+  try {
+    if (!isAuthorizedAdmin_(sessionToken)) {
+      throw new Error('アクセス権がありません');
+    }
+    const date = String(dateStr || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new Error('日付が正しくありません');
+    }
+    const input = setting || {};
+    if (['open', 'closed', 'custom'].indexOf(input.mode) === -1) {
+      throw new Error('受付の指定が正しくありません');
+    }
+    const reason = String(input.reason == null ? '' : input.reason).trim();
+    if (reason.length > DAY_SETTING_REASON_MAX_LENGTH) {
+      throw new Error(`理由は${DAY_SETTING_REASON_MAX_LENGTH}文字以内で入力してください`);
+    }
+    const requested = Array.isArray(input.times) ? input.times.map(String) : [];
+    const times = RESERVATION_TIMES.filter((t) => requested.indexOf(t) !== -1);
+
+    const day = new Date(date + 'T00:00:00+09:00');
+    const baseClosed = !!getClosedReason_(date, getHolidayMap_(day, new Date(day.getTime() + 24 * 60 * 60 * 1000)));
+    // いつもと同じ状態（日曜を休み、平日を通常営業）に戻した場合は、登録を消す
+    const isDefault = (input.mode === 'closed' && baseClosed) || (input.mode === 'open' && !baseClosed);
+
+    withReservationLock_(() => {
+      SheetService.saveDaySetting(date, isDefault ? null : { mode: input.mode, times: times, reason: reason }, getActorEmail_(sessionToken));
+    });
+    return { success: true, daySettings: SheetService.getDaySettings() };
+  } catch (err) {
+    console.error('saveDaySetting failed', err);
+    return { success: false, error: String(err.message || err) };
+  }
+}
+
+// 管理画面から予約の日時を変更する（管理者のみ、仮予約・確定のみ）。休みの日や時間外も選べる（スタッフの判断で変更するため）。
+// 確定済みでカレンダーに予定があれば予定も移動し、Discordに通知する。notifyLineがtrueでLINE連携があれば、お客様にLINEで知らせる
+function updateReservationDatetime(id, datetime, notifyLine, sessionToken) {
+  try {
+    if (!isAuthorizedAdmin_(sessionToken)) {
+      throw new Error('アクセス権がありません');
+    }
+    if (!id) {
+      throw new Error('予約IDが指定されていません');
+    }
+    const value = String(datetime || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) || isNaN(new Date(value + ':00+09:00').getTime())) {
+      throw new Error('日付と時刻を正しく入力してください');
+    }
+    const newDatetime = value + ':00';
+
+    const result = withReservationLock_(() => {
+      const reservation = SheetService.getReservationById(id);
+      if (!reservation) {
+        throw new Error(`予約ID ${id} が見つかりません`);
+      }
+      if (reservation['ステータス'] === 'キャンセル') {
+        throw new Error('キャンセル済みの予約は変更できません');
+      }
+      const oldDatetime = reservation['予約日時'];
+      if (formatDateTimeForDisplay_(oldDatetime) === formatDateTimeForDisplay_(newDatetime)) {
+        return { reservation: reservation, changed: false };
+      }
+      SheetService.updateReservation(id, { '予約日時': newDatetime });
+      const updated = Object.assign({}, reservation, { '予約日時': newDatetime });
+
+      if (reservation['ステータス'] === '確定' && reservation['カレンダーイベントID']) {
+        try {
+          CalendarService.updateEventTime(reservation['カレンダーイベントID'], newDatetime, updated['スペース']);
+        } catch (calendarErr) {
+          console.error(`updateReservationDatetime: カレンダーの予定の移動に失敗しました（予約ID ${id}）`, calendarErr);
+          NotifyService.send(`⚠️ カレンダーの予定の日時変更に失敗しました（予約ID ${id}）。手動で修正してください。\nエラー: ${calendarErr}`);
+        }
+      }
+      return { reservation: updated, changed: true, oldDatetime: oldDatetime };
+    });
+
+    if (result.changed) {
+      const r = result.reservation;
+      NotifyService.send([
+        '予約の日時が変更されました（管理画面）',
+        `日時: ${formatDateTimeForDisplay_(result.oldDatetime)} → ${formatDateTimeForDisplay_(r['予約日時'])}`,
+        `人数: ${r['人数'] || ''}名`,
+        `スペース: ${r['スペース'] || ''}`,
+        `氏名: ${r['氏名（カタカナ）'] || ''}`,
+        `ステータス: ${r['ステータス']}`
+      ].join('\n'));
+
+      if (notifyLine && r['LINE UserId']) {
+        const lineOk = LineService.pushDatetimeChange(r['LINE UserId'], r, result.oldDatetime);
+        if (!lineOk) {
+          NotifyService.send(`⚠️ LINE日時変更通知の送信に失敗しました（予約ID ${id}）。お客様に電話等でお知らせください。`);
+        }
+      }
+    }
+    return { success: true, reservation: JSON.parse(JSON.stringify(result.reservation)) };
+  } catch (err) {
+    console.error('updateReservationDatetime failed', err);
+    return { success: false, error: String(err.message || err) };
+  }
 }
 
 // 管理画面から予約の人数を変更する（管理者のみ）。確定済みでカレンダーに予定がある場合は、予定のタイトルも更新する。

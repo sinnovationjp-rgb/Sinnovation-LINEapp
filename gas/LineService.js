@@ -124,6 +124,22 @@ var LineService = (function () {
     return pushMessage(userId, text, { reservationId: reservation['ID'], kind: wasConfirmed ? 'キャンセル' : '却下' });
   }
 
+  // 管理画面で予約の日時を変えたときのお知らせ
+  function pushDatetimeChange(userId, reservation, oldDatetime) {
+    const text = [
+      'ご予約の日時を変更しました',
+      '',
+      `変更前: ${formatDateTimeForDisplay_(oldDatetime)}`,
+      `変更後: ${formatDateTimeForDisplay_(reservation['予約日時'])}`,
+      `人数: ${reservation['人数'] || ''}名`,
+      `スペース: ${reservation['スペース'] || ''}`,
+      ...buildCharterPriceLines_(reservation['スペース'], reservation['予約日時']),
+      '',
+      'ご不明な点がございましたら、このLINEにメッセージでお知らせください。'
+    ].join('\n');
+    return pushMessage(userId, text, { reservationId: reservation['ID'], kind: '日時変更' });
+  }
+
   // 通知が届かないときの切り分け用。スクリプトプロパティの設定状況とトークン取得の成否をログに出す
   function debugConnection() {
     const props = PropertiesService.getScriptProperties();
@@ -212,6 +228,7 @@ var LineService = (function () {
     pushProvisional: pushProvisional,
     pushConfirmation: pushConfirmation,
     pushCancellation: pushCancellation,
+    pushDatetimeChange: pushDatetimeChange,
     debugConnection: debugConnection,
     debugTestPush: debugTestPush,
     debugBotInfo: debugBotInfo,

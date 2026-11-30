@@ -278,10 +278,52 @@
   .cal-item .t { font-weight: 700; font-size: 14px; } .cal-item .m { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
   .cal-item .pill { float: right; }
   .cal-side .gcal { display: block; margin-top: 10px; font-size: 12px; color: var(--accent); text-align: center; }
+  /* ---- 日ごとの受付（通常営業／休み／時間変更） ---- */
+  .cal-hours-tag { font-size: 10px; font-weight: 700; color: var(--accent-strong); background: var(--accent-soft); border-radius: 4px; padding: 1px 4px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-ev.is-outside { box-shadow: inset 3px 0 0 var(--danger); }
+  .day-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; background: #fdf9f3; display: flex; flex-direction: column; gap: 12px; }
+  .day-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+  .day-state { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .day-state.open { background: var(--ok-soft); color: var(--ok); }
+  .day-state.closed { background: #efebe3; color: #6f6656; border: 1px solid var(--border); }
+  .day-state.custom { background: var(--accent-soft); color: var(--accent-strong); }
+  .day-mode { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .day-mode label { display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 10px; padding: 10px 4px; font-size: 13px; font-weight: 700; cursor: pointer; background: var(--surface); }
+  .day-mode input { position: absolute; opacity: 0; pointer-events: none; }
+  .day-mode label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+  .day-mode label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+  .day-hint { font-size: 12px; color: var(--text-muted); margin: 0; line-height: 1.6; }
+  .day-label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+  .day-times-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .day-times-sum b { font-family: "Zen Kaku Gothic New", sans-serif; font-size: 18px; color: var(--accent-strong); font-variant-numeric: tabular-nums; }
+  .day-times-sum b.is-none { color: var(--danger); }
+  .time-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .time-chip { position: relative; height: 52px; border: 1px dashed var(--border); border-radius: 10px; background: var(--surface); color: var(--text-muted); cursor: pointer; padding: 0; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+  .time-chip .tt { font-size: 15px; font-weight: 700; text-decoration: line-through; font-variant-numeric: tabular-nums; }
+  .time-chip .st { font-size: 11px; font-weight: 600; }
+  .time-chip.is-on { background: var(--accent); border: 1px solid var(--accent); color: #fff; }
+  .time-chip.is-on .tt { text-decoration: none; }
+  .time-chip.is-on .st { opacity: .85; }
+  .time-chip .rv { position: absolute; top: -7px; right: -5px; font-size: 10px; font-weight: 700; color: #fff; background: var(--text); border-radius: 99px; padding: 1px 6px; white-space: nowrap; }
+  .time-chip .rv.is-bad { background: var(--danger); }
+  .day-reason input { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 16px; color: var(--text); background: var(--surface); outline: none; margin-top: 5px; }
+  .day-reason input:focus { border-color: var(--accent); }
+  .day-error { font-size: 12px; color: var(--danger); }
+  .day-error:empty { display: none; }
+  .cal-item.is-outside { border-color: var(--danger); }
+  .cal-item .outside { color: var(--danger); font-weight: 700; }
+  .dt-editor { border: 1px solid var(--accent); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #fdf6ec; }
+  .dt-editor .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dt-editor input, .dt-editor select { border: 1px solid var(--border); border-radius: 9px; padding: 7px 8px; font: inherit; font-size: 16px; color: var(--text); background: var(--surface); }
+  .dt-editor .warn { background: var(--danger-soft); color: var(--danger); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+  .dt-editor .warn:empty { display: none; }
+  .dt-editor .chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+  .dt-editor .chk input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
+  .dt-editor .btns { display: flex; gap: 8px; }
   @media (max-width: 860px) {
     .cal-view.is-open { grid-template-columns: 1fr; }
     .cal-cell { min-height: 64px; padding: 4px; }
-    .cal-ev, .cal-more, .cal-closed-tag, .cal-bar-line, .cal-cap { display: none; }
+    .cal-ev, .cal-more, .cal-closed-tag, .cal-hours-tag, .cal-bar-line, .cal-cap { display: none; }
     .cal-legend { margin-left: 0; }
     .cal-dots { display: flex; }
   }
@@ -337,7 +379,7 @@
         <span><i class="dot" style="background:var(--ok)"></i>確定</span>
         <span><i class="dot" style="background:var(--pending)"></i>仮予約</span>
         <span><i class="dot" style="background:var(--danger)"></i>キャンセル</span>
-        <span><i class="dot" style="background:#ddd5c6;border:1px solid #c5bba8"></i>定休日</span>
+        <span><i class="dot" style="background:#ddd5c6;border:1px solid #c5bba8"></i>休み</span>
         <label><input type="checkbox" id="cal-show-cancel"> キャンセルも表示</label>
       </div>
     </div>
@@ -388,6 +430,7 @@
     <div class="field-group">
       <h3>予約内容</h3>
       <dl class="kv"><dt>日時</dt><dd id="d-datetime" class="tabular"></dd></dl>
+      <div id="dt-editor-slot"></div>
       <dl class="kv"><dt>人数</dt><dd id="d-headcount" class="tabular"></dd></dl>
       <dl class="kv"><dt>スペース</dt><dd id="d-space"></dd></dl>
       <dl class="kv"><dt>飲み放題</dt><dd id="d-drink"></dd></dl>
@@ -500,8 +543,12 @@
     { key: '確定', label: '確定' },
     { key: 'キャンセル', label: 'キャンセル' }
   ];
-  // 定休日の判定用（サーバーで取得した祝日 { 'yyyy-MM-dd': '祝日名' }。範囲外の日は日曜のみで判定）
-  var holidays = <?!= toSafeJson_(holidays) ?> || {};
+  // いつもの定休日 { 'yyyy-MM-dd': '日曜定休' / '祝日（…）' / '年末年始休業' }（サーバーのgetClosedReason_()で判定済み。範囲外の日は日曜のみで判定）
+  var baseClosed = <?!= toSafeJson_(baseClosed) ?> || {};
+  // 日ごとの受付設定 { 'yyyy-MM-dd': { mode: 'open' | 'closed' | 'custom', times: [...], reason } }（登録がない日はいつもどおり）
+  var daySettings = <?!= toSafeJson_(daySettings) ?> || {};
+  // 予約フォームで選べる開始時刻（Code.jsのRESERVATION_TIMES）
+  var RESERVATION_TIMES = <?!= toSafeJson_(reservationTimes) ?> || [];
   // 1件の予約の人数上限（Code.jsのMAX_HEADCOUNT）と、1日の合計人数の目安（SheetService.DAILY_CAPACITY）
   var MAX_HEADCOUNT = <?!= toSafeJson_(maxHeadcount) ?>;
   var DAILY_CAPACITY = <?!= toSafeJson_(dailyCapacity) ?>;
@@ -663,7 +710,7 @@
 
     document.getElementById('panel-name').textContent = r['氏名（カタカナ）'] || '（氏名未入力）';
     document.getElementById('panel-status').innerHTML = '<span class="pill ' + statusPillClass(r['ステータス']) + '">' + escapeHtml_(r['ステータス']) + '</span>';
-    document.getElementById('d-datetime').textContent = fmtDateTime(r['予約日時']);
+    renderDatetime(r);
     renderHeadcount(r);
     document.getElementById('d-space').textContent = r['スペース'] || '';
     document.getElementById('d-drink').textContent = r['飲み放題'] || '';
@@ -720,6 +767,79 @@
       ? 'お客様にはLINEで自動的に通知されます。'
       : 'LINE未連携のため、お客様には自動で連絡されません。電話などでお伝えください。';
     return target + '\n' + action + '\n\n' + notice + '\nこの操作は取り消せません。よろしいですか？';
+  }
+
+  // 日時は管理者なら詳細パネルから変更できる（仮予約・確定のみ）。休みの日・時間外も選べるが注意を出す
+  function renderDatetime(r) {
+    var el = document.getElementById('d-datetime');
+    var slot = document.getElementById('dt-editor-slot');
+    slot.innerHTML = '';
+    var canEdit = myRole === 'admin' && (r['ステータス'] === '仮予約' || r['ステータス'] === '確定');
+    el.innerHTML = '<span>' + escapeHtml_(fmtDateTime(r['予約日時'])) + '</span>' +
+      (canEdit ? ' <button type="button" class="hc-edit-btn" id="dt-edit">変更</button>' : '');
+    if (!canEdit) return;
+    document.getElementById('dt-edit').addEventListener('click', function () {
+      el.innerHTML = '<span>' + escapeHtml_(fmtDateTime(r['予約日時'])) + '</span>';
+      var currentTime = timeOf(r['予約日時']);
+      var times = RESERVATION_TIMES.indexOf(currentTime) === -1 && currentTime ? RESERVATION_TIMES.concat([currentTime]).sort() : RESERVATION_TIMES;
+      slot.innerHTML =
+        '<div class="dt-editor">' +
+          '<div class="row"><input type="date" id="dt-date" value="' + escapeHtml_(dateOnly(r['予約日時'])) + '">' +
+          '<select id="dt-time">' + times.map(function (t) {
+            return '<option' + (t === currentTime ? ' selected' : '') + '>' + escapeHtml_(t) + '</option>';
+          }).join('') + '</select></div>' +
+          '<div class="warn" id="dt-warn"></div>' +
+          (r['LINE UserId']
+            ? '<label class="chk"><input type="checkbox" id="dt-notify" checked>お客様にLINEで変更をお知らせする</label>'
+            : '<p class="day-hint">LINE未連携のため、お客様へはお電話などでご連絡ください。</p>') +
+          '<span class="day-error" id="dt-error"></span>' +
+          '<div class="btns"><button type="button" class="btn ghost" id="dt-cancel">やめる</button>' +
+          '<button type="button" class="btn primary" id="dt-save">変更する</button></div>' +
+        '</div>';
+      var dateInput = document.getElementById('dt-date');
+      var timeSelect = document.getElementById('dt-time');
+      function updateWarn() {
+        var date = dateInput.value;
+        var warn = '';
+        if (date) {
+          var st = dayStatusOf(date);
+          if (st.closed) warn = fmtMonthDay(date) + 'は休みの日です。';
+          else if (st.times.indexOf(timeSelect.value) === -1) warn = fmtMonthDay(date) + ' ' + timeSelect.value + 'は営業時間外です。';
+        }
+        document.getElementById('dt-warn').textContent = warn;
+      }
+      dateInput.addEventListener('change', updateWarn);
+      timeSelect.addEventListener('change', updateWarn);
+      updateWarn();
+      document.getElementById('dt-cancel').addEventListener('click', function () { renderDatetime(r); });
+      document.getElementById('dt-save').addEventListener('click', function () {
+        var errorEl = document.getElementById('dt-error');
+        if (!dateInput.value || !timeSelect.value) { errorEl.textContent = '日付と時刻を選んでください'; return; }
+        var notifyEl = document.getElementById('dt-notify');
+        var saveBtn = this;
+        saveBtn.disabled = true;
+        saveBtn.textContent = '変更中...';
+        google.script.run.withSuccessHandler(function (res) {
+          if (!res || !res.success) {
+            errorEl.textContent = res && res.error ? res.error : '変更に失敗しました';
+            saveBtn.disabled = false;
+            saveBtn.textContent = '変更する';
+            return;
+          }
+          r['予約日時'] = res.reservation['予約日時'];
+          renderDatetime(r);
+          renderStats();
+          renderTable();
+          document.querySelectorAll('#table-body tr').forEach(function (tr) {
+            tr.classList.toggle('is-selected', tr.dataset.id === String(r['ID']));
+          });
+        }).withFailureHandler(function (err) {
+          errorEl.textContent = err && err.message ? err.message : String(err);
+          saveBtn.disabled = false;
+          saveBtn.textContent = '変更する';
+        }).updateReservationDatetime(r['ID'], dateInput.value + 'T' + timeSelect.value, !!(notifyEl && notifyEl.checked), sessionToken);
+      });
+    });
   }
 
   // 人数は管理者なら詳細パネルから変更できる（仮予約・確定のみ。キャンセル済みは不可）
@@ -1103,10 +1223,39 @@
     if (isNaN(d.getTime())) return '';
     return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
-  function closedReasonOf(dateStr) {
+  function baseClosedReasonOf(dateStr) {
+    if (baseClosed[dateStr]) return baseClosed[dateStr];
+    return new Date(dateStr + 'T00:00:00').getDay() === 0 ? '日曜定休' : '';
+  }
+  // その日の受付（Code.jsのgetDayStatus_()と同じ判定）
+  function dayStatusOf(dateStr) {
+    var setting = daySettings[dateStr];
+    var base = baseClosedReasonOf(dateStr);
+    var mode = setting ? setting.mode : (base ? 'closed' : 'open');
+    var times = mode === 'custom'
+      ? RESERVATION_TIMES.filter(function (t) { return setting.times.indexOf(t) !== -1; })
+      : (mode === 'open' ? RESERVATION_TIMES.slice() : []);
+    var closed = times.length === 0;
+    return { mode: mode, times: times, reason: setting ? (setting.reason || '') : '', base: base, closed: closed, closedLabel: closed ? (setting ? '休み' : base) : '' };
+  }
+  // ['15:00','15:30','16:00','18:00'] → '15:00〜16:00・18:00'
+  function timesLabel(times) {
+    var ranges = [];
+    var start = null, prev = null;
+    RESERVATION_TIMES.forEach(function (t) {
+      if (times.indexOf(t) !== -1) { if (start === null) start = t; prev = t; }
+      else if (start !== null) { ranges.push([start, prev]); start = null; }
+    });
+    if (start !== null) ranges.push([start, prev]);
+    return ranges.map(function (p) { return p[0] === p[1] ? p[0] : p[0] + '〜' + p[1]; }).join('・');
+  }
+  // 予約がその日の受付時間から外れているか（キャンセル済みは対象外）
+  function isOutsideHours(r, status) {
+    return r['ステータス'] !== 'キャンセル' && status.times.indexOf(timeOf(r['予約日時'])) === -1;
+  }
+  function fmtMonthDay(dateStr) {
     var d = new Date(dateStr + 'T00:00:00');
-    if (d.getDay() === 0) return '日曜定休';
-    return holidays[dateStr] ? '祝日（' + holidays[dateStr] + '）' : '';
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日(' + '日月火水木金土'[d.getDay()] + ')';
   }
   function showCancelled() {
     return document.getElementById('cal-show-cancel').checked;
@@ -1150,22 +1299,23 @@
       var list = reservationsOn(ds, showCancelled());
       var total = headcountOn(ds, '確定');
       var full = total >= CAL_DAILY_CAPACITY;
-      var closed = closedReasonOf(ds);
-      var cls = 'cal-cell' + (d.getMonth() !== calMonth ? ' is-out' : '') + (closed ? ' is-closed' : '') +
+      var status = dayStatusOf(ds);
+      var cls = 'cal-cell' + (d.getMonth() !== calMonth ? ' is-out' : '') + (status.closed ? ' is-closed' : '') +
         (ds === today ? ' is-today' : '') + (ds === calSelected ? ' is-sel' : '');
       html += '<div class="' + cls + '" data-date="' + ds + '">' +
         '<div class="cal-d"><span>' + d.getDate() + '</span>' +
           (total ? '<span class="cal-cap' + (full ? ' is-full' : '') + '">' + total + '/' + CAL_DAILY_CAPACITY + '名</span>' : '') + '</div>' +
         (total ? '<div class="cal-bar-line"><i class="' + (full ? 'is-full' : '') + '" style="width:' + Math.min(100, total / CAL_DAILY_CAPACITY * 100) + '%"></i></div>' : '') +
-        (closed ? '<div class="cal-closed-tag">' + escapeHtml_(closed) + '</div>' : '');
+        (status.closed ? '<div class="cal-closed-tag">' + escapeHtml_(status.closedLabel) + '</div>' : '') +
+        (!status.closed && status.mode === 'custom' ? '<div class="cal-hours-tag">' + escapeHtml_(timesLabel(status.times)) + '</div>' : '');
       list.slice(0, 3).forEach(function (r) {
         var name = String(r['氏名（カタカナ）'] || '').split(/\s+/)[0];
-        html += '<div class="cal-ev ' + CAL_STATUS_CLASS[r['ステータス']] + '">' +
+        html += '<div class="cal-ev ' + CAL_STATUS_CLASS[r['ステータス']] + (isOutsideHours(r, status) ? ' is-outside' : '') + '">' +
           escapeHtml_(timeOf(r['予約日時']) + ' ' + name + ' ' + (r['人数'] || '') + '名') + '</div>';
       });
       if (list.length > 3) html += '<div class="cal-more">他' + (list.length - 3) + '件</div>';
       html += '<div class="cal-dots">' + list.map(function (r) {
-        return '<i style="background:var(--' + CAL_STATUS_CLASS[r['ステータス']] + ')"></i>';
+        return '<i style="background:var(--' + (isOutsideHours(r, status) ? 'danger' : CAL_STATUS_CLASS[r['ステータス']]) + ')"></i>';
       }).join('') + '</div></div>';
     }
     grid.innerHTML = html;
@@ -1184,15 +1334,22 @@
     var list = reservationsOn(calSelected, showCancelled());
     var total = headcountOn(calSelected, '確定');
     var pending = headcountOn(calSelected, '仮予約');
-    var closed = closedReasonOf(calSelected);
-    var html = '<h3>' + (d.getMonth() + 1) + '月' + d.getDate() + '日(' + '日月火水木金土'[d.getDay()] + ')</h3>' +
-      '<div class="sum">' + (closed ? escapeHtml_(closed) + ' ・ ' : '') + '確定 ' + total + '/' + CAL_DAILY_CAPACITY + '名' +
+    var saved = dayStatusOf(calSelected);
+    // 管理者が受付を編集中なら、その内容で予約の時間外表示を出す
+    var draft = myRole === 'admin' ? getDayDraft() : null;
+    var shown = draft ? draftStatus(draft) : saved;
+    var savedLabel = saved.closed ? saved.closedLabel : (saved.mode === 'custom' ? '時間変更 ' + timesLabel(saved.times) : '');
+    var html = '<h3>' + fmtMonthDay(calSelected) + '</h3>' +
+      '<div class="sum">' + (savedLabel ? escapeHtml_(savedLabel) + ' ・ ' : '') + '確定 ' + total + '/' + CAL_DAILY_CAPACITY + '名' +
       (pending ? '（仮予約 +' + pending + '名）' : '') + '</div>';
+    if (draft) html += renderDayCard(draft, saved, list);
     html += list.length ? list.map(function (r) {
-      return '<div class="cal-item" data-id="' + escapeHtml_(r['ID']) + '">' +
+      var outside = isOutsideHours(r, shown);
+      return '<div class="cal-item' + (outside ? ' is-outside' : '') + '" data-id="' + escapeHtml_(r['ID']) + '">' +
         '<span class="pill ' + statusPillClass(r['ステータス']) + '">' + escapeHtml_(r['ステータス']) + '</span>' +
         '<div class="t">' + escapeHtml_(timeOf(r['予約日時']) + '　' + (r['氏名（カタカナ）'] || '（氏名未入力）')) + '</div>' +
-        '<div class="m">' + escapeHtml_((r['人数'] || '') + '名 ・ ' + (String(r['スペース'] || '未定').replace('・スペース', ''))) + '</div>' +
+        '<div class="m">' + escapeHtml_((r['人数'] || '') + '名 ・ ' + (String(r['スペース'] || '未定').replace('・スペース', ''))) +
+          (outside ? ' ・ <span class="outside">' + (shown.closed ? '休みの日' : '営業時間外') + '</span>' : '') + '</div>' +
         (r['スタッフメモ'] ? '<div class="memo">📝 ' + escapeHtml_(r['スタッフメモ']) + '</div>' : '') + '</div>';
     }).join('') : '<div class="sum">予約はありません</div>';
     if (myRole === 'admin') {
@@ -1206,7 +1363,127 @@
     });
     var addBtn = document.getElementById('cal-add-btn');
     if (addBtn) addBtn.addEventListener('click', function () { openAddModal(calSelected); });
+    if (draft) bindDayCard(draft);
   }
+
+  // ---- この日の受付（通常営業／休み／時間変更）。管理者のみ編集できる ----
+  var dayDraft = null; // 編集中の内容 { date, mode, times, reason }。日付を変えると作り直す
+
+  function getDayDraft() {
+    if (!dayDraft || dayDraft.date !== calSelected) {
+      var st = dayStatusOf(calSelected);
+      dayDraft = { date: calSelected, mode: st.mode, times: st.times.slice(), reason: st.reason };
+    }
+    return dayDraft;
+  }
+  function draftStatus(draft) {
+    var times = draft.mode === 'custom' ? RESERVATION_TIMES.filter(function (t) { return draft.times.indexOf(t) !== -1; })
+      : (draft.mode === 'open' ? RESERVATION_TIMES.slice() : []);
+    return { mode: draft.mode, times: times, closed: times.length === 0 };
+  }
+  function isDraftDirty(draft, saved) {
+    if (draft.mode !== saved.mode || (draft.reason || '') !== (saved.reason || '')) return true;
+    return draft.mode === 'custom' && draftStatus(draft).times.join(',') !== saved.times.join(',');
+  }
+
+  function renderDayCard(draft, saved, list) {
+    var STATE = { open: ['open', '通常営業'], closed: ['closed', '休み'], custom: ['custom', '時間変更'] };
+    var state = STATE[saved.mode];
+    var html = '<div class="day-card" id="day-card">' +
+      '<div class="day-card-head">この日の受付<span class="day-state ' + state[0] + '">' + state[1] + '</span></div>' +
+      '<div class="day-mode">' + ['open', 'closed', 'custom'].map(function (m) {
+        return '<label><input type="radio" name="day-mode" value="' + m + '"' + (draft.mode === m ? ' checked' : '') + '>' + STATE[m][1] + '</label>';
+      }).join('') + '</div>';
+    if (saved.base) html += '<p class="day-hint">いつもは休み（' + escapeHtml_(saved.base) + '）の日です</p>';
+    if (draft.mode === 'custom') {
+      var label = timesLabel(draft.times);
+      html += '<div class="day-times-sum"><span class="day-label">予約できる時間</span><b class="' + (label ? '' : 'is-none') + '">' + escapeHtml_(label || 'なし') + '</b></div>' +
+        '<div class="time-chips" id="time-chips">' + RESERVATION_TIMES.map(function (t) {
+          var on = draft.times.indexOf(t) !== -1;
+          var n = list.filter(function (r) { return r['ステータス'] !== 'キャンセル' && timeOf(r['予約日時']) === t; }).length;
+          return '<button type="button" class="time-chip' + (on ? ' is-on' : '') + '" data-time="' + t + '" aria-pressed="' + on + '">' +
+            '<span class="tt">' + t + '</span><span class="st">' + (on ? '✓ 受付' : '受付しない') + '</span>' +
+            (n ? '<span class="rv' + (on ? '' : ' is-bad') + '">予約' + n + '</span>' : '') + '</button>';
+        }).join('') + '</div>';
+    }
+    if (draft.mode !== 'open' || draft.reason) {
+      html += '<label class="day-reason"><span class="day-label">理由（スタッフ用。お客様には出ません）</span>' +
+        '<input type="text" id="day-reason" maxlength="200" placeholder="例：年末年始、社内イベント" value="' + escapeHtml_(draft.reason || '') + '"></label>';
+    }
+    html += '<span class="day-error" id="day-error"></span>' +
+      '<button type="button" class="btn primary" id="day-save"' + (isDraftDirty(draft, saved) ? '' : ' disabled') + '>保存する</button></div>';
+    return html;
+  }
+
+  var chipPaint = null; // なぞって切り替えるときに、受付にするか（true）しないか（false）
+  function setDraftTime(time, on) {
+    var draft = getDayDraft();
+    var i = draft.times.indexOf(time);
+    if (on && i === -1) draft.times.push(time);
+    else if (!on && i !== -1) draft.times.splice(i, 1);
+    else return;
+    renderCalendarSide();
+  }
+
+  function bindDayCard(draft) {
+    var card = document.getElementById('day-card');
+    card.querySelectorAll('input[name="day-mode"]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        var saved = dayStatusOf(draft.date);
+        draft.mode = input.value;
+        // 時間変更を選んだ直後は、保存済みの時間（なければ全部）から始めて、止めたい時間を外してもらう
+        if (draft.mode === 'custom') draft.times = saved.mode === 'custom' ? saved.times.slice() : RESERVATION_TIMES.slice();
+        renderCalendarSide();
+      });
+    });
+    var reasonInput = document.getElementById('day-reason');
+    if (reasonInput) {
+      reasonInput.addEventListener('input', function () {
+        draft.reason = reasonInput.value;
+        document.getElementById('day-save').disabled = !isDraftDirty(draft, dayStatusOf(draft.date));
+      });
+    }
+    var chips = document.getElementById('time-chips');
+    if (chips) {
+      chips.addEventListener('pointerdown', function (e) {
+        var chip = e.target.closest('.time-chip');
+        if (!chip) return;
+        e.preventDefault();
+        try { chip.releasePointerCapture(e.pointerId); } catch (err) {}
+        chipPaint = draft.times.indexOf(chip.dataset.time) === -1;
+        setDraftTime(chip.dataset.time, chipPaint);
+      });
+    }
+    document.getElementById('day-save').addEventListener('click', function () {
+      var saveBtn = this;
+      var errorEl = document.getElementById('day-error');
+      saveBtn.disabled = true;
+      saveBtn.textContent = '保存中...';
+      google.script.run.withSuccessHandler(function (res) {
+        if (!res || !res.success) {
+          errorEl.textContent = res && res.error ? res.error : '保存に失敗しました';
+          saveBtn.disabled = false;
+          saveBtn.textContent = '保存する';
+          return;
+        }
+        daySettings = res.daySettings || {};
+        dayDraft = null;
+        renderCalendar();
+      }).withFailureHandler(function (err) {
+        errorEl.textContent = err && err.message ? err.message : String(err);
+        saveBtn.disabled = false;
+        saveBtn.textContent = '保存する';
+      }).saveDaySetting(draft.date, { mode: draft.mode, times: draftStatus(draft).times, reason: draft.reason || '' }, sessionToken);
+    });
+  }
+  document.addEventListener('pointermove', function (e) {
+    if (chipPaint === null) return;
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    var chip = el && el.closest ? el.closest('.time-chip') : null;
+    if (chip) setDraftTime(chip.dataset.time, chipPaint);
+  });
+  document.addEventListener('pointerup', function () { chipPaint = null; });
+  document.addEventListener('pointercancel', function () { chipPaint = null; });
 
   document.querySelectorAll('#view-seg button').forEach(function (b) {
     b.addEventListener('click', function () { setView(b.dataset.view); });

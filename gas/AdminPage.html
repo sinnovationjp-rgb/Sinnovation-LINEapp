@@ -297,7 +297,7 @@
   .day-times-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .day-times-sum b { font-family: "Zen Kaku Gothic New", sans-serif; font-size: 18px; color: var(--accent-strong); font-variant-numeric: tabular-nums; }
   .day-times-sum b.is-none { color: var(--danger); }
-  .time-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .time-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .time-chip { position: relative; height: 52px; border: 1px dashed var(--border); border-radius: 10px; background: var(--surface); color: var(--text-muted); cursor: pointer; padding: 0; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
   .time-chip .tt { font-size: 15px; font-weight: 700; text-decoration: line-through; font-variant-numeric: tabular-nums; }
   .time-chip .st { font-size: 11px; font-weight: 600; }
@@ -1406,7 +1406,8 @@
             (n ? '<span class="rv' + (on ? '' : ' is-bad') + '">予約' + n + '</span>' : '') + '</button>';
         }).join('') + '</div>';
     }
-    if (draft.mode !== 'open' || draft.reason) {
+    // いつもと同じ状態（平日の通常営業・日曜などの休み）は保存すると登録ごと消えるので、理由の欄は出さない
+    if (!isDefaultMode(draft, saved)) {
       html += '<label class="day-reason"><span class="day-label">理由（スタッフ用。お客様には出ません）</span>' +
         '<input type="text" id="day-reason" maxlength="200" placeholder="例：年末年始、社内イベント" value="' + escapeHtml_(draft.reason || '') + '"></label>';
     }
@@ -1415,7 +1416,9 @@
     return html;
   }
 
-  var chipPaint = null; // なぞって切り替えるときに、受付にするか（true）しないか（false）
+  function isDefaultMode(draft, saved) {
+    return (draft.mode === 'closed' && !!saved.base) || (draft.mode === 'open' && !saved.base);
+  }
   function setDraftTime(time, on) {
     var draft = getDayDraft();
     var i = draft.times.indexOf(time);
@@ -1445,13 +1448,9 @@
     }
     var chips = document.getElementById('time-chips');
     if (chips) {
-      chips.addEventListener('pointerdown', function (e) {
+      chips.addEventListener('click', function (e) {
         var chip = e.target.closest('.time-chip');
-        if (!chip) return;
-        e.preventDefault();
-        try { chip.releasePointerCapture(e.pointerId); } catch (err) {}
-        chipPaint = draft.times.indexOf(chip.dataset.time) === -1;
-        setDraftTime(chip.dataset.time, chipPaint);
+        if (chip) setDraftTime(chip.dataset.time, draft.times.indexOf(chip.dataset.time) === -1);
       });
     }
     document.getElementById('day-save').addEventListener('click', function () {
@@ -1473,17 +1472,9 @@
         errorEl.textContent = err && err.message ? err.message : String(err);
         saveBtn.disabled = false;
         saveBtn.textContent = '保存する';
-      }).saveDaySetting(draft.date, { mode: draft.mode, times: draftStatus(draft).times, reason: draft.reason || '' }, sessionToken);
+      }).saveDaySetting(draft.date, { mode: draft.mode, times: draftStatus(draft).times, reason: isDefaultMode(draft, dayStatusOf(draft.date)) ? '' : (draft.reason || '') }, sessionToken);
     });
   }
-  document.addEventListener('pointermove', function (e) {
-    if (chipPaint === null) return;
-    var el = document.elementFromPoint(e.clientX, e.clientY);
-    var chip = el && el.closest ? el.closest('.time-chip') : null;
-    if (chip) setDraftTime(chip.dataset.time, chipPaint);
-  });
-  document.addEventListener('pointerup', function () { chipPaint = null; });
-  document.addEventListener('pointercancel', function () { chipPaint = null; });
 
   document.querySelectorAll('#view-seg button').forEach(function (b) {
     b.addEventListener('click', function () { setView(b.dataset.view); });

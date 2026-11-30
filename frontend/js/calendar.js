@@ -117,8 +117,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const dateStr = isoDate(viewYear, viewMonth, day);
       const isOutOfRange = cellDate < today || cellDate > maxDate;
       const available = availabilityMap[dateStr];
-      // 日曜・祝日は定休日（サーバーの判定がない日付も、日曜は定休日として表示する）
-      const isClosed = !isOutOfRange && (dateStr in closedMap || cellDate.getDay() === 0);
+      // 休みはサーバーの判定（日曜・祝日・年末年始・管理画面で設定した休み）に従う。
+      // 管理画面で日曜を「通常営業」にした日もあるため、日曜を決め打ちで休みにするのはサーバーの判定がない日付だけ
+      const isClosed = !isOutOfRange && (dateStr in closedMap || (!(dateStr in availabilityMap) && cellDate.getDay() === 0));
 
       const cell = document.createElement('div');
       const cellIsAvailable = !isOutOfRange && !isClosed && available === true;
